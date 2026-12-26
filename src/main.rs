@@ -29,6 +29,7 @@ mod manuals;
 mod net;
 mod palettes;
 mod repl_helper;
+mod supabase;
 #[cfg(test)]
 mod test_helpers;
 mod vfs;

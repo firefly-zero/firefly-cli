@@ -64,7 +64,7 @@ tar = "0.4.46"
 # Deserialize firefly.toml
 toml = "1.2.1"
 # Download remote files (`url` field in `firefly.toml`)
-ureq = "3.5.2"
+ureq = { version = "3.6.0", features = ["json"] }
 # Build together post-processed wasm binaries
 wasm-encoder = "0.263.0"
 # Parse wasm binaries for post-processing (removing custom sections)

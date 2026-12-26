@@ -87,6 +87,14 @@ pub enum Commands {
 
 #[derive(Subcommand, Debug)]
 pub enum CatalogCommands {
+    /// Log in into an existing Firefly Zero web account.
+    #[clap(alias("login"))]
+    SignIn(CatalogAuthArgs),
+
+    /// Create a new Firefly Zero web account.
+    #[clap(alias("register"))]
+    SignUp(CatalogAuthArgs),
+
     /// List all games available in the catalog.
     #[clap(alias("ls"), alias("apps"))]
     List(CatalogListArgs),
@@ -407,6 +415,14 @@ pub struct ReplArgs {
     /// Path to the project root.
     #[arg(default_value = ".")]
     pub root: PathBuf,
+}
+
+#[derive(Debug, Parser, Default)]
+pub struct CatalogAuthArgs {
+    #[arg(long)]
+    pub email: Option<String>,
+    #[arg(long)]
+    pub password: Option<String>,
 }
 
 #[derive(Debug, Parser)]

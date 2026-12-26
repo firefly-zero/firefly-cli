@@ -1,8 +1,11 @@
-use crate::args::{CatalogListArgs, CatalogShowArgs};
+use crate::{
+    args::{CatalogAuthArgs, CatalogListArgs, CatalogShowArgs},
+    supabase,
+};
 use anyhow::{Context, Result};
 use crossterm::style::Stylize;
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::{collections::HashMap, path::Path};
 
 const BASE_URL: &str = "https://catalog.fireflyzero.com/";
 const LIST_URL: &str = "https://catalog.fireflyzero.com/apps.json";
@@ -38,10 +41,43 @@ pub struct Author {
     pub apps: Option<Vec<ShortApp>>,
 }
 
+/// Create a new account.
+pub fn cmd_catalog_sign_up(vfs: &Path, args: &CatalogAuthArgs) -> Result<()> {
+    catalog_auth(vfs, args, true)?;
+    println!("✅ account is created, session will be active for 1 hour.");
+    Ok(())
+}
+
+/// Log in into an existing account.
+pub fn cmd_catalog_sign_in(vfs: &Path, args: &CatalogAuthArgs) -> Result<()> {
+    catalog_auth(vfs, args, false)?;
+    println!("✅ logged in, session will be active for 1 hour.");
+    Ok(())
+}
+
+fn catalog_auth(vfs: &Path, args: &CatalogAuthArgs, sign_up: bool) -> Result<()> {
+    let mut rl = rustyline::DefaultEditor::new()?;
+    let email = match &args.email {
+        Some(email) => email.clone(),
+        None => rl.readline("email: ")?,
+    };
+    let password = match &args.password {
+        Some(password) => password.clone(),
+        None => rl.readline("password: ")?,
+    };
+
+    if sign_up {
+        supabase::sign_up(&email, &password)?;
+        _ = rl.readline("Follow instructions in email and then press Enter: ")?;
+    }
+    let session = supabase::sign_in(&email, &password)?;
+    supabase::dump(vfs, &session)?;
+    Ok(())
+}
+
 pub fn cmd_catalog_list(_args: &CatalogListArgs) -> Result<()> {
     let resp = ureq::get(LIST_URL).call().context("send request")?;
-    let mut body = resp.into_body().into_reader();
-    let apps: Vec<ShortApp> = serde_json::from_reader(&mut body).context("parse JSON")?;
+    let apps: Vec<ShortApp> = resp.into_body().read_json().context("parse JSON")?;
     let id_width = apps.iter().map(|app| app.id.len()).max().unwrap();
     for app in apps {
         println!(
@@ -68,8 +104,7 @@ pub fn cmd_catalog_show(args: &CatalogShowArgs) -> Result<()> {
 pub fn show_app(args: &CatalogShowArgs) -> Result<()> {
     let url = format!("{BASE_URL}{}.json", args.id);
     let resp = ureq::get(&url).call().context("send request")?;
-    let mut body = resp.into_body().into_reader();
-    let app: App = serde_json::from_reader(&mut body).context("parse JSON")?;
+    let app: App = resp.into_body().read_json().context("parse JSON")?;
     println!("{} {}", col("title"), app.name);
     println!("{} {}", col("author"), app.author.name);
     println!("{} {}", col("added"), app.added);
@@ -92,8 +127,7 @@ pub fn show_app(args: &CatalogShowArgs) -> Result<()> {
 pub fn show_author(args: &CatalogShowArgs) -> Result<()> {
     let url = format!("{BASE_URL}@{}.json", args.id);
     let resp = ureq::get(&url).call().context("send request")?;
-    let mut body = resp.into_body().into_reader();
-    let aut: Author = serde_json::from_reader(&mut body).context("parse JSON")?;
+    let aut: Author = resp.into_body().read_json().context("parse JSON")?;
     println!("{} {}", col("name"), aut.name);
     if let Some(pronouns) = aut.pronouns {
         println!("{} {}", col("pronouns"), pronouns);

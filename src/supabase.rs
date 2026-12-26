@@ -1,0 +1,93 @@
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+
+const URL: &str = "https://juxfqootmvfxxuytlcdk.supabase.co";
+const API_KEY: &str = "sb_publishable_JfH3ZXnc9BrUxgggurpqaw_kLIURtDa";
+const REDIRECT: &str = "https://catalog.fireflyzero.com/cli-auth-success";
+
+#[derive(Deserialize, Serialize)]
+pub struct Session {
+    pub access_token: String,
+    pub token_type: String,
+    /// A timestamp of when the token will expire. Returned when a login is confirmed.
+    pub expires_at: u64,
+    /// A one-time used refresh token that never expires.
+    pub refresh_token: String,
+}
+
+impl Session {
+    pub fn expired(&self) -> bool {
+        #[expect(clippy::cast_possible_wrap)]
+        let expires_at = chrono::DateTime::from_timestamp_secs(self.expires_at as i64);
+        expires_at.unwrap() <= chrono::Utc::now()
+    }
+}
+
+#[derive(Serialize)]
+struct Req<'a> {
+    email: &'a str,
+    password: &'a str,
+}
+
+#[derive(Serialize)]
+struct RefreshReq<'a> {
+    refresh_token: &'a str,
+}
+
+/// Save session in vfs.
+pub fn dump(vfs: &Path, session: &Session) -> Result<()> {
+    let path = vfs.join(".supabase-session");
+    let file = std::fs::File::create(path)?;
+    serde_json::to_writer(file, session)?;
+    Ok(())
+}
+
+pub fn load(vfs: &Path) -> Result<Session> {
+    let path = vfs.join(".supabase-session");
+    let file = std::fs::File::open(path)?;
+    let session: Session = serde_json::from_reader(file)?;
+    Ok(session)
+}
+
+/// Authenticate existing user and get access token (expires in 1h).
+pub fn sign_in(email: &str, password: &str) -> Result<Session> {
+    let url = format!("{URL}/auth/v1/token?grant_type=password");
+    let req = Req { email, password };
+    let resp = ureq::post(url)
+        .header("Content-Type", "application/json")
+        .header("apikey", API_KEY)
+        .send_json(req)
+        .context("send request")?;
+    let session: Session = resp.into_body().read_json().context("parse JSON")?;
+    Ok(session)
+}
+
+/// Send confirmation email for the new user.
+pub fn sign_up(email: &str, password: &str) -> Result<()> {
+    let url = format!("{URL}/auth/v1/signup");
+    let req = Req { email, password };
+    ureq::post(url)
+        .header("Content-Type", "application/json")
+        .header("apikey", API_KEY)
+        .query("redirect_to", REDIRECT)
+        .send_json(req)
+        .context("send request")?;
+    Ok(())
+}
+
+/// Exchange refresh token from a session for a new session.
+pub fn refresh(session: &Session) -> Result<Session> {
+    let url = format!("{URL}/auth/v1/token?grant_type=refresh_token");
+    let req = RefreshReq {
+        refresh_token: &session.refresh_token,
+    };
+    let resp = ureq::post(url)
+        .header("Content-Type", "application/json")
+        .header("apikey", API_KEY)
+        .send_json(req)
+        .context("send request")?;
+    let session: Session = resp.into_body().read_json().context("parse JSON")?;
+    Ok(session)
+}
