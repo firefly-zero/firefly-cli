@@ -120,17 +120,6 @@ pub struct CatalogConfig {
     pub download: Option<String>,
     pub icon: Option<String>,
     pub links: Option<HashMap<String, String>>,
-
-    pub author: Option<CatalogAuthorConfig>,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(deny_unknown_fields)]
-pub struct CatalogAuthorConfig {
-    pub short: String,
-    pub details: Option<String>,
-    pub pronouns: Option<String>,
-    pub links: Option<HashMap<String, String>>,
 }
 
 #[derive(Deserialize, Debug)]
