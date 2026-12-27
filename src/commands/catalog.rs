@@ -1,5 +1,6 @@
 use crate::args::{CatalogAuthArgs, CatalogListArgs, CatalogPushArgs, CatalogShowArgs};
 use crate::config::Config;
+use crate::repl_helper::MaskingHighlighter;
 use crate::supabase;
 use anyhow::{Context, Result, bail};
 use crossterm::style::Stylize;
@@ -57,15 +58,16 @@ pub fn cmd_catalog_sign_in(vfs: &Path, args: &CatalogAuthArgs) -> Result<()> {
 }
 
 fn catalog_auth(vfs: &Path, args: &CatalogAuthArgs, sign_up: bool) -> Result<()> {
-    let mut rl = rustyline::DefaultEditor::new()?;
+    let mut rl = rustyline::Editor::new()?;
     let email = match &args.email {
         Some(email) => email.clone(),
         None => rl.readline("email: ")?,
     };
-    // TODO: mask password.
-    let password = match &args.password {
-        Some(password) => password.clone(),
-        None => rl.readline("password: ")?,
+    let password = if let Some(password) = &args.password {
+        password.clone()
+    } else {
+        rl.set_helper(Some(MaskingHighlighter::default()));
+        rl.readline("password: ")?
     };
 
     if sign_up {
@@ -111,7 +113,7 @@ pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
         }
         players_mask
     } else {
-        255u8
+        1
     };
     let req = PushReq {
         id: config.app_id,

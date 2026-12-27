@@ -6,6 +6,34 @@ use rustyline::highlight::CmdKind;
 use rustyline::hint::Hint;
 use std::borrow::Cow;
 
+/// Helper is a struct that masks password input for rustyline.
+#[derive(Default)]
+pub struct MaskingHighlighter {}
+
+impl rustyline::highlight::Highlighter for MaskingHighlighter {
+    fn highlight<'l>(&self, line: &'l str, _pos: usize) -> Cow<'l, str> {
+        Cow::Owned("*".repeat(line.len()))
+    }
+
+    fn highlight_char(
+        &self,
+        _line: &str,
+        _pos: usize,
+        _kind: rustyline::highlight::CmdKind,
+    ) -> bool {
+        true
+    }
+}
+
+impl rustyline::completion::Completer for MaskingHighlighter {
+    type Candidate = String;
+}
+impl rustyline::hint::Hinter for MaskingHighlighter {
+    type Hint = CommandHint;
+}
+impl rustyline::validate::Validator for MaskingHighlighter {}
+impl rustyline::Helper for MaskingHighlighter {}
+
 /// Helper is a struct that provides autocomplete and syntax highlighting for rustyline.
 pub struct Helper {
     hints: Vec<CommandHint>,
