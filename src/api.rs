@@ -14,8 +14,6 @@ pub struct Resp<A> {
 #[derive(Deserialize)]
 pub struct DataResp<A> {
     pub id: String,
-    #[serde(rename = "type")]
-    pub type_: String,
     pub attributes: A,
 }
 

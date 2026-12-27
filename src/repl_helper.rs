@@ -1,10 +1,40 @@
 use crate::args::Commands;
+use anyhow::Result;
 use clap::Subcommand;
 use crossterm::style::Stylize;
 use rustyline::Context;
 use rustyline::highlight::CmdKind;
 use rustyline::hint::Hint;
 use std::borrow::Cow;
+
+pub fn readline_required<H: rustyline::Helper>(
+    rl: &mut rustyline::Editor<H, rustyline::history::FileHistory>,
+    name: &str,
+    def: &str,
+) -> Result<String> {
+    let prompt = format!("{} {name}: ", "[required]".red());
+    loop {
+        let res = rl.readline_with_initial(&prompt, (def, ""))?;
+        let res = res.trim().to_owned();
+        if !res.is_empty() {
+            return Ok(res);
+        }
+    }
+}
+
+pub fn readline_optional(
+    rl: &mut rustyline::Editor<(), rustyline::history::FileHistory>,
+    name: &str,
+    def: &str,
+) -> Result<Option<String>> {
+    let prompt = format!("{} {name}: ", "[optional]".green());
+    let res = rl.readline_with_initial(&prompt, (def, ""))?;
+    let res = res.trim().to_owned();
+    if res.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(res))
+}
 
 /// Helper is a struct that masks password input for rustyline.
 #[derive(Default)]

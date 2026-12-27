@@ -2,11 +2,11 @@ use crate::args::{
     CatalogAuthArgs, CatalogDevAccountArgs, CatalogListArgs, CatalogPushArgs, CatalogShowArgs,
 };
 use crate::config::Config;
-use crate::repl_helper::MaskingHighlighter;
+use crate::repl_helper::{MaskingHighlighter, readline_optional, readline_required};
 use crate::{api, supabase};
 use anyhow::{Context, Result, bail};
 use crossterm::style::Stylize;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -63,16 +63,22 @@ fn catalog_auth(vfs: &Path, args: &CatalogAuthArgs, sign_up: bool) -> Result<()>
     let mut rl = rustyline::Editor::new()?;
     let email = match &args.email {
         Some(email) => email.clone(),
-        None => rl.readline("email: ")?,
+        None => readline_required(&mut rl, "email", "")?,
     };
     let password = if let Some(password) = &args.password {
         password.clone()
     } else {
         rl.set_helper(Some(MaskingHighlighter::default()));
-        rl.readline("password: ")?
+        readline_required(&mut rl, "password", "")?
     };
 
     if sign_up {
+        // Before signing up, silently try to sign in in case the account already exists.
+        if let Ok(session) = supabase::sign_in(&email, &password) {
+            supabase::dump(vfs, &session)?;
+            return Ok(());
+        }
+
         supabase::sign_up(&email, &password)?;
         _ = rl.readline("Follow instructions in email and then press Enter: ")?;
     }
@@ -81,7 +87,7 @@ fn catalog_auth(vfs: &Path, args: &CatalogAuthArgs, sign_up: bool) -> Result<()>
     Ok(())
 }
 
-pub fn cmd_catalog_dev_account(vfs: &Path, args: &CatalogDevAccountArgs) -> Result<()> {
+pub fn cmd_catalog_dev_account(vfs: &Path, _args: &CatalogDevAccountArgs) -> Result<()> {
     // Load the existing author info, if any.
     let mut attrs = api::AuthorAttrs::default();
     let mut id = String::new();
@@ -104,18 +110,18 @@ pub fn cmd_catalog_dev_account(vfs: &Path, args: &CatalogDevAccountArgs) -> Resu
     // Read inputs.
     let mut rl = rustyline::DefaultEditor::new()?;
     if id.is_empty() {
-        id = rl.readline("ID: ")?;
+        id = readline_required(&mut rl, "ID", "")?;
     }
-    attrs.name = rl.readline_with_initial("name: ", (&attrs.name, ""))?;
-    attrs.short = rl.readline_with_initial("short: ", (&attrs.short, ""))?;
+    attrs.name = readline_required(&mut rl, "name", &attrs.name)?;
+    attrs.short = readline_required(&mut rl, "short", &attrs.short)?;
     let details = attrs.details.unwrap_or_default();
-    attrs.details = empty_to_none(rl.readline_with_initial("details: ", (&details, ""))?);
+    attrs.details = readline_optional(&mut rl, "details", &details)?;
     let pronouns = attrs.pronouns.unwrap_or_default();
-    attrs.pronouns = empty_to_none(rl.readline_with_initial("pronouns: ", (&pronouns, ""))?);
+    attrs.pronouns = readline_optional(&mut rl, "pronouns", &pronouns)?;
 
     if attrs.links.is_empty() {
-        let name = rl.readline("link name: ")?;
-        let url = rl.readline("link URL: ")?;
+        let name = readline_required(&mut rl, "link name", "")?;
+        let url = readline_required(&mut rl, "link URL", "")?;
         attrs.links.insert(name, url);
     }
 
@@ -142,11 +148,8 @@ pub fn cmd_catalog_dev_account(vfs: &Path, args: &CatalogDevAccountArgs) -> Resu
         bail!(body)
     }
 
+    println!("✅ account created");
     Ok(())
-}
-
-fn empty_to_none(v: String) -> Option<String> {
-    if v.is_empty() { None } else { Some(v) }
 }
 
 pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
