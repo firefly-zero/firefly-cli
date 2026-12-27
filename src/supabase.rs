@@ -1,11 +1,10 @@
-use std::path::Path;
-
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 const URL: &str = "https://juxfqootmvfxxuytlcdk.supabase.co";
 const API_KEY: &str = "sb_publishable_JfH3ZXnc9BrUxgggurpqaw_kLIURtDa";
-const REDIRECT: &str = "https://catalog.fireflyzero.com/cli-auth-success";
+const REDIRECT: &str = "https://catalog.fireflyzero.com/cli-auth";
 
 #[derive(Deserialize, Serialize)]
 pub struct Session {
@@ -55,6 +54,7 @@ pub fn load(vfs: &Path) -> Result<Session> {
 pub fn sign_in(email: &str, password: &str) -> Result<Session> {
     let url = format!("{URL}/auth/v1/token?grant_type=password");
     let req = Req { email, password };
+    // TODO: better error message
     let resp = ureq::post(url)
         .header("Content-Type", "application/json")
         .header("apikey", API_KEY)
@@ -68,6 +68,7 @@ pub fn sign_in(email: &str, password: &str) -> Result<Session> {
 pub fn sign_up(email: &str, password: &str) -> Result<()> {
     let url = format!("{URL}/auth/v1/signup");
     let req = Req { email, password };
+    // TODO: better error message
     ureq::post(url)
         .header("Content-Type", "application/json")
         .header("apikey", API_KEY)

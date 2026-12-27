@@ -23,7 +23,7 @@ mod vfs;
 pub use badges::cmd_badges;
 pub use boards::cmd_boards;
 pub use build::cmd_build;
-pub use catalog::{cmd_catalog_list, cmd_catalog_show, cmd_catalog_sign_in, cmd_catalog_sign_up};
+pub use catalog::*;
 pub use cheat::cmd_cheat;
 pub use config::{cmd_config_get, cmd_config_reset};
 pub use emulator::cmd_emulator;

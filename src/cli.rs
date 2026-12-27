@@ -22,6 +22,7 @@ pub fn run_command(vfs: PathBuf, command: &Commands) -> anyhow::Result<()> {
         Catalog(command) => match command {
             CatalogCommands::SignIn(args) => cmd_catalog_sign_in(&vfs, args),
             CatalogCommands::SignUp(args) => cmd_catalog_sign_up(&vfs, args),
+            CatalogCommands::Push(args) => cmd_catalog_push(&vfs, args),
             CatalogCommands::List(args) => cmd_catalog_list(args),
             CatalogCommands::Show(args) => cmd_catalog_show(args),
         },

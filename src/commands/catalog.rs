@@ -1,14 +1,15 @@
-use crate::{
-    args::{CatalogAuthArgs, CatalogListArgs, CatalogShowArgs},
-    supabase,
-};
-use anyhow::{Context, Result};
+use crate::args::{CatalogAuthArgs, CatalogListArgs, CatalogPushArgs, CatalogShowArgs};
+use crate::config::Config;
+use crate::supabase;
+use anyhow::{Context, Result, bail};
 use crossterm::style::Stylize;
-use serde::Deserialize;
-use std::{collections::HashMap, path::Path};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::Path;
 
 const BASE_URL: &str = "https://catalog.fireflyzero.com/";
 const LIST_URL: &str = "https://catalog.fireflyzero.com/apps.json";
+const API_URL: &str = "http://127.0.0.1:17076";
 
 #[derive(Deserialize)]
 pub struct ShortApp {
@@ -61,6 +62,7 @@ fn catalog_auth(vfs: &Path, args: &CatalogAuthArgs, sign_up: bool) -> Result<()>
         Some(email) => email.clone(),
         None => rl.readline("email: ")?,
     };
+    // TODO: mask password.
     let password = match &args.password {
         Some(password) => password.clone(),
         None => rl.readline("password: ")?,
@@ -72,6 +74,67 @@ fn catalog_auth(vfs: &Path, args: &CatalogAuthArgs, sign_up: bool) -> Result<()>
     }
     let session = supabase::sign_in(&email, &password)?;
     supabase::dump(vfs, &session)?;
+    Ok(())
+}
+
+#[derive(Serialize, Debug)]
+struct PushReq {
+    id: String,
+    #[serde(rename = "type")]
+    type_: &'static str,
+    attributes: PushReqAttrs,
+}
+
+#[derive(Serialize, Debug)]
+struct PushReqAttrs {
+    name: String,
+    short: String,
+    details: Option<String>,
+    players: u8,
+    visibility: String,
+    download: Option<String>,
+    icon: Option<String>,
+    links: Option<HashMap<String, String>>,
+}
+
+pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
+    let config = Config::load(vfs.to_owned(), &args.root)?;
+    let Some(c) = config.catalog else {
+        bail!("the [catalog] section must be filled in firefly.toml");
+    };
+    let mut players = 0;
+    for p in c.players {
+        players |= 1 << p;
+    }
+    let req = PushReq {
+        id: config.app_id,
+        type_: "app",
+        attributes: PushReqAttrs {
+            name: config.app_name,
+            short: c.short,
+            details: c.details,
+            players,
+            visibility: c.visibility,
+            download: c.download,
+            icon: c.icon,
+            links: c.links,
+        },
+    };
+
+    let mut session = supabase::load(vfs)?;
+    if session.expired() {
+        session = supabase::refresh(&session)?;
+        supabase::dump(vfs, &session)?;
+    }
+
+    let url = format!("{API_URL}/publisher/app");
+    ureq::put(url)
+        .header("Accept", "application/vnd.api+json")
+        .header("Content-Type", "application/vnd.api+json")
+        .header("X-Api-Version", "2026-12-26")
+        .header("Authorization", session.access_token)
+        .send_json(req)
+        .context("send request")?;
     Ok(())
 }
 

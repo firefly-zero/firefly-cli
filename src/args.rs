@@ -95,6 +95,10 @@ pub enum CatalogCommands {
     #[clap(alias("register"))]
     SignUp(CatalogAuthArgs),
 
+    /// Send the latest app metadata to the catalog.
+    #[clap(alias("add"), alias("create"), alias("new"), alias("update"))]
+    Push(CatalogPushArgs),
+
     /// List all games available in the catalog.
     #[clap(alias("ls"), alias("apps"))]
     List(CatalogListArgs),
@@ -145,10 +149,6 @@ pub struct BuildArgs {
     /// Path to the project root.
     #[arg(default_value = ".")]
     pub root: PathBuf,
-
-    /// Path to the firefly config.
-    #[arg(short, long, default_value = None)]
-    pub config: Option<PathBuf>,
 
     /// Don't optimize the binary.
     #[arg(long, default_value_t = false)]
@@ -423,6 +423,13 @@ pub struct CatalogAuthArgs {
     pub email: Option<String>,
     #[arg(long)]
     pub password: Option<String>,
+}
+
+#[derive(Debug, Parser)]
+pub struct CatalogPushArgs {
+    /// Path to the project root.
+    #[arg(default_value = ".")]
+    pub root: PathBuf,
 }
 
 #[derive(Debug, Parser)]

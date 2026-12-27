@@ -50,6 +50,9 @@ pub struct Config {
     /// Mapping of board IDs to boards.
     pub palettes: Option<HashMap<String, HashMap<String, u32>>>,
 
+    /// Metadata for catalog.fireflyzero.com.
+    pub catalog: Option<CatalogConfig>,
+
     /// Path to the project root.
     #[serde(skip)]
     pub root_path: PathBuf,
@@ -103,6 +106,29 @@ impl Config {
         }
         Ok(badges)
     }
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct CatalogConfig {
+    pub short: String,
+    pub details: Option<String>,
+    pub players: Vec<u8>,
+    pub visibility: String,
+    pub download: Option<String>,
+    pub icon: Option<String>,
+    pub links: Option<HashMap<String, String>>,
+
+    pub author: Option<CatalogAuthorConfig>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct CatalogAuthorConfig {
+    pub short: String,
+    pub details: Option<String>,
+    pub pronouns: Option<String>,
+    pub links: Option<HashMap<String, String>>,
 }
 
 #[derive(Deserialize, Debug)]
