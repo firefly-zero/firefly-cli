@@ -89,12 +89,12 @@ struct PushReq {
 struct PushReqAttrs {
     name: String,
     short: String,
-    details: Option<String>,
+    details: String,
     players: u8,
     visibility: String,
     download: Option<String>,
     icon: Option<String>,
-    links: Option<HashMap<String, String>>,
+    links: HashMap<String, String>,
 }
 
 pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
@@ -102,10 +102,16 @@ pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
     let Some(c) = config.catalog else {
         bail!("the [catalog] section must be filled in firefly.toml");
     };
-    let mut players = 0;
-    for p in c.players {
-        players |= 1 << p;
-    }
+
+    let players_mask = if let Some(players) = c.players {
+        let mut players_mask = 0;
+        for p in players {
+            players_mask |= 1 << p;
+        }
+        players_mask
+    } else {
+        255u8
+    };
     let req = PushReq {
         id: config.app_id,
         type_: "app",
@@ -113,11 +119,11 @@ pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
             name: config.app_name,
             short: c.short,
             details: c.details,
-            players,
-            visibility: c.visibility,
+            players: players_mask,
+            visibility: c.visibility.unwrap_or_else(|| "public".to_owned()),
             download: c.download,
             icon: c.icon,
-            links: c.links,
+            links: c.links.unwrap_or_else(HashMap::new),
         },
     };
 

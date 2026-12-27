@@ -112,9 +112,11 @@ impl Config {
 #[serde(deny_unknown_fields)]
 pub struct CatalogConfig {
     pub short: String,
-    pub details: Option<String>,
-    pub players: Vec<u8>,
-    pub visibility: String,
+    pub details: String,
+    pub categories: Vec<String>,
+
+    pub players: Option<Vec<u8>>,
+    pub visibility: Option<String>,
     pub download: Option<String>,
     pub icon: Option<String>,
     pub links: Option<HashMap<String, String>>,
