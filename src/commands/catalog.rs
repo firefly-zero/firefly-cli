@@ -91,6 +91,7 @@ pub fn cmd_catalog_dev_account(vfs: &Path, _args: &CatalogDevAccountArgs) -> Res
     // Load the existing author info, if any.
     let mut attrs = api::AuthorAttrs::default();
     let mut id = String::new();
+    let mut had_account = false;
     {
         let session = supabase::load_fresh(vfs)?;
         let url = format!("{API_URL}/author");
@@ -104,6 +105,7 @@ pub fn cmd_catalog_dev_account(vfs: &Path, _args: &CatalogDevAccountArgs) -> Res
             let body: api::AuthorResp = resp.into_body().read_json()?;
             id = body.data.id;
             attrs = body.data.attributes;
+            had_account = true;
         }
     }
 
@@ -148,7 +150,11 @@ pub fn cmd_catalog_dev_account(vfs: &Path, _args: &CatalogDevAccountArgs) -> Res
         bail!(body)
     }
 
-    println!("✅ account created");
+    if had_account {
+        println!("✅ account updated");
+    } else {
+        println!("✅ account created");
+    }
     Ok(())
 }
 
