@@ -133,14 +133,24 @@ pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
         supabase::dump(vfs, &session)?;
     }
 
-    let url = format!("{API_URL}/publisher/app");
-    ureq::put(url)
+    let url = format!("{API_URL}/author/app");
+    let resp = ureq::put(url)
+        .config()
+        .http_status_as_error(false)
+        .build()
         .header("Accept", "application/vnd.api+json")
         .header("Content-Type", "application/vnd.api+json")
         .header("X-Api-Version", "2026-12-26")
-        .header("Authorization", session.access_token)
+        .header("Authorization", format!("Bearer {}", session.access_token))
         .send_json(req)
         .context("send request")?;
+    if !resp.status().is_success() {
+        let body = resp
+            .into_body()
+            .read_to_string()
+            .context("parse response body")?;
+        bail!(body)
+    }
     Ok(())
 }
 
