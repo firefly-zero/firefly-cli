@@ -48,14 +48,14 @@ pub struct Author {
 /// Create a new account.
 pub fn cmd_catalog_sign_up(vfs: &Path, args: &CatalogAuthArgs) -> Result<()> {
     catalog_auth(vfs, args, true)?;
-    println!("✅ account is created, session will be active for 1 hour.");
+    println!("✅ account is created");
     Ok(())
 }
 
 /// Log in into an existing account.
 pub fn cmd_catalog_sign_in(vfs: &Path, args: &CatalogAuthArgs) -> Result<()> {
     catalog_auth(vfs, args, false)?;
-    println!("✅ logged in, session will be active for 1 hour.");
+    println!("✅ logged in");
     Ok(())
 }
 
