@@ -2,7 +2,9 @@ use crate::args::{
     CatalogAuthArgs, CatalogDevAccountArgs, CatalogListArgs, CatalogPushArgs, CatalogShowArgs,
 };
 use crate::config::Config;
-use crate::repl_helper::{MaskingHighlighter, readline_optional, readline_required};
+use crate::repl_helper::{
+    MaskingHighlighter, readline_multiline, readline_optional, readline_required,
+};
 use crate::{api, supabase};
 use anyhow::{Context, Result, bail};
 use crossterm::style::Stylize;
@@ -116,8 +118,12 @@ pub fn cmd_catalog_dev_account(vfs: &Path, _args: &CatalogDevAccountArgs) -> Res
     }
     attrs.name = readline_required(&mut rl, "name", &attrs.name)?;
     attrs.short = readline_required(&mut rl, "short", &attrs.short)?;
-    let details = attrs.details.unwrap_or_default();
-    attrs.details = readline_optional(&mut rl, "details", &details)?;
+    let details = attrs.details.clone().unwrap_or_default();
+    if details.is_empty() {
+        attrs.details = readline_multiline(&mut rl, "details")?;
+    } else if !details.contains('\n') {
+        attrs.details = readline_optional(&mut rl, "details", &details)?;
+    }
     let pronouns = attrs.pronouns.unwrap_or_default();
     attrs.pronouns = readline_optional(&mut rl, "pronouns", &pronouns)?;
 

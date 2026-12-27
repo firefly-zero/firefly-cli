@@ -38,6 +38,31 @@ pub fn readline_optional(
     Ok(Some(res))
 }
 
+/// Read an optional input from the console.
+pub fn readline_multiline(
+    rl: &mut rustyline::Editor<(), rustyline::history::FileHistory>,
+    name: &str,
+) -> Result<Option<String>> {
+    println!(
+        "{} {name}: {}",
+        "[optional]".green(),
+        "(press ctrl+C when done)".grey()
+    );
+    let mut res = String::new();
+    loop {
+        match rl.readline("> ") {
+            Ok(line) => {
+                res.push_str(line.trim_end());
+                res.push('\n');
+            }
+            Err(rustyline::error::ReadlineError::Interrupted) => break,
+            Err(err) => Err(err)?,
+        }
+    }
+    let res = res.trim().to_owned();
+    Ok(Some(res))
+}
+
 /// Helper is a struct that masks password input for rustyline.
 #[derive(Default)]
 pub struct MaskingHighlighter {}
