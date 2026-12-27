@@ -169,7 +169,7 @@ pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
     };
     let req = api::AppReq {
         data: api::DataReq {
-            id: config.app_id,
+            id: format!("{}.{}", config.author_id, config.app_id),
             type_: "app",
             attributes: api::AppReqAttrs {
                 name: config.app_name,
@@ -200,6 +200,8 @@ pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
             .context("parse response body")?;
         bail!(body)
     }
+
+    println!("✅ app pushed to the catalog");
     Ok(())
 }
 

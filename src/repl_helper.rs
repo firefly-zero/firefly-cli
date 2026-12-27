@@ -7,12 +7,13 @@ use rustyline::highlight::CmdKind;
 use rustyline::hint::Hint;
 use std::borrow::Cow;
 
+/// Read a required input from the console.
 pub fn readline_required<H: rustyline::Helper>(
     rl: &mut rustyline::Editor<H, rustyline::history::FileHistory>,
     name: &str,
     def: &str,
 ) -> Result<String> {
-    let prompt = format!("{} {name}: ", "[required]".red());
+    let prompt = format!("{name}: ");
     loop {
         let res = rl.readline_with_initial(&prompt, (def, ""))?;
         let res = res.trim().to_owned();
@@ -22,6 +23,7 @@ pub fn readline_required<H: rustyline::Helper>(
     }
 }
 
+/// Read an optional input from the console.
 pub fn readline_optional(
     rl: &mut rustyline::Editor<(), rustyline::history::FileHistory>,
     name: &str,
