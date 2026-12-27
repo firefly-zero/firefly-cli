@@ -1,5 +1,5 @@
-use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
+use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use std::path::Path;
 
 const URL: &str = "https://juxfqootmvfxxuytlcdk.supabase.co";
@@ -54,27 +54,15 @@ pub fn load(vfs: &Path) -> Result<Session> {
 pub fn sign_in(email: &str, password: &str) -> Result<Session> {
     let url = format!("{URL}/auth/v1/token?grant_type=password");
     let req = Req { email, password };
-    // TODO: better error message
-    let resp = ureq::post(url)
-        .header("Content-Type", "application/json")
-        .header("apikey", API_KEY)
-        .send_json(req)
-        .context("send request")?;
-    let session: Session = resp.into_body().read_json().context("parse JSON")?;
+    let session = post(&url, req)?;
     Ok(session)
 }
 
 /// Send confirmation email for the new user.
 pub fn sign_up(email: &str, password: &str) -> Result<()> {
-    let url = format!("{URL}/auth/v1/signup");
+    let url = format!("{URL}/auth/v1/signup?redirect_to={REDIRECT}");
     let req = Req { email, password };
-    // TODO: better error message
-    ureq::post(url)
-        .header("Content-Type", "application/json")
-        .header("apikey", API_KEY)
-        .query("redirect_to", REDIRECT)
-        .send_json(req)
-        .context("send request")?;
+    post::<_, IgnoredAny>(&url, req)?;
     Ok(())
 }
 
@@ -84,11 +72,33 @@ pub fn refresh(session: &Session) -> Result<Session> {
     let req = RefreshReq {
         refresh_token: &session.refresh_token,
     };
+    let session = post(&url, req)?;
+    Ok(session)
+}
+
+fn post<In, Out>(url: &str, req: In) -> Result<Out>
+where
+    In: serde::Serialize,
+    Out: for<'a> serde::Deserialize<'a>,
+{
     let resp = ureq::post(url)
+        .config()
+        .http_status_as_error(false)
+        .build()
         .header("Content-Type", "application/json")
         .header("apikey", API_KEY)
         .send_json(req)
         .context("send request")?;
-    let session: Session = resp.into_body().read_json().context("parse JSON")?;
-    Ok(session)
+    if !resp.status().is_success() {
+        let body = resp
+            .into_body()
+            .read_to_string()
+            .context("parse response body")?;
+        bail!(body)
+    }
+    let body = resp
+        .into_body()
+        .read_json()
+        .context("parse response body")?;
+    Ok(body)
 }
