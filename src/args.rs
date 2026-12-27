@@ -95,6 +95,9 @@ pub enum CatalogCommands {
     #[clap(alias("register"))]
     SignUp(CatalogAuthArgs),
 
+    /// Create a new dev account.
+    DevAccount(CatalogDevAccountArgs),
+
     /// Send the latest app metadata to the catalog.
     #[clap(alias("add"), alias("create"), alias("new"), alias("update"))]
     Push(CatalogPushArgs),
@@ -424,6 +427,9 @@ pub struct CatalogAuthArgs {
     #[arg(long)]
     pub password: Option<String>,
 }
+
+#[derive(Debug, Parser)]
+pub struct CatalogDevAccountArgs {}
 
 #[derive(Debug, Parser)]
 pub struct CatalogPushArgs {

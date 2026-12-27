@@ -1,7 +1,9 @@
-use crate::args::{CatalogAuthArgs, CatalogListArgs, CatalogPushArgs, CatalogShowArgs};
+use crate::args::{
+    CatalogAuthArgs, CatalogDevAccountArgs, CatalogListArgs, CatalogPushArgs, CatalogShowArgs,
+};
 use crate::config::Config;
 use crate::repl_helper::MaskingHighlighter;
-use crate::supabase;
+use crate::{api, supabase};
 use anyhow::{Context, Result, bail};
 use crossterm::style::Stylize;
 use serde::{Deserialize, Serialize};
@@ -79,25 +81,72 @@ fn catalog_auth(vfs: &Path, args: &CatalogAuthArgs, sign_up: bool) -> Result<()>
     Ok(())
 }
 
-#[derive(Serialize, Debug)]
-struct PushReq {
-    id: String,
-    #[serde(rename = "type")]
-    type_: &'static str,
-    attributes: PushReqAttrs,
+pub fn cmd_catalog_dev_account(vfs: &Path, args: &CatalogDevAccountArgs) -> Result<()> {
+    // Load the existing author info, if any.
+    let mut attrs = api::AuthorAttrs::default();
+    let mut id = String::new();
+    {
+        let session = supabase::load_fresh(vfs)?;
+        let url = format!("{API_URL}/author");
+        let resp = api::with_headers(ureq::get(url), &session.access_token)
+            .config()
+            .http_status_as_error(false)
+            .build()
+            .call()
+            .context("send request")?;
+        if resp.status().is_success() {
+            let body: api::AuthorResp = resp.into_body().read_json()?;
+            id = body.data.id;
+            attrs = body.data.attributes;
+        }
+    }
+
+    // Read inputs.
+    let mut rl = rustyline::DefaultEditor::new()?;
+    if id.is_empty() {
+        id = rl.readline("ID: ")?;
+    }
+    attrs.name = rl.readline_with_initial("name: ", (&attrs.name, ""))?;
+    attrs.short = rl.readline_with_initial("short: ", (&attrs.short, ""))?;
+    let details = attrs.details.unwrap_or_default();
+    attrs.details = empty_to_none(rl.readline_with_initial("details: ", (&details, ""))?);
+    let pronouns = attrs.pronouns.unwrap_or_default();
+    attrs.pronouns = empty_to_none(rl.readline_with_initial("pronouns: ", (&pronouns, ""))?);
+
+    if attrs.links.is_empty() {
+        let name = rl.readline("link name: ")?;
+        let url = rl.readline("link URL: ")?;
+        attrs.links.insert(name, url);
+    }
+
+    let req = api::AuthorReq {
+        data: api::DataReq {
+            id,
+            type_: "author",
+            attributes: attrs,
+        },
+    };
+    let session = supabase::load_fresh(vfs)?;
+    let url = format!("{API_URL}/author");
+    let resp = api::with_headers(ureq::put(url), &session.access_token)
+        .config()
+        .http_status_as_error(false)
+        .build()
+        .send_json(req)
+        .context("send request")?;
+    if !resp.status().is_success() {
+        let body = resp
+            .into_body()
+            .read_to_string()
+            .context("parse response body")?;
+        bail!(body)
+    }
+
+    Ok(())
 }
 
-#[derive(Serialize, Debug)]
-struct PushReqAttrs {
-    name: String,
-    short: String,
-    details: String,
-    categories: Vec<String>,
-    players: u8,
-    visibility: String,
-    download: Option<String>,
-    icon: Option<String>,
-    links: HashMap<String, String>,
+fn empty_to_none(v: String) -> Option<String> {
+    if v.is_empty() { None } else { Some(v) }
 }
 
 pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
@@ -115,37 +164,30 @@ pub fn cmd_catalog_push(vfs: &Path, args: &CatalogPushArgs) -> Result<()> {
     } else {
         1
     };
-    let req = PushReq {
-        id: config.app_id,
-        type_: "app",
-        attributes: PushReqAttrs {
-            name: config.app_name,
-            short: c.short,
-            details: c.details,
-            categories: c.categories,
-            players: players_mask,
-            visibility: c.visibility.unwrap_or_else(|| "public".to_owned()),
-            download: c.download,
-            icon: c.icon,
-            links: c.links.unwrap_or_else(HashMap::new),
+    let req = api::AppReq {
+        data: api::DataReq {
+            id: config.app_id,
+            type_: "app",
+            attributes: api::AppReqAttrs {
+                name: config.app_name,
+                short: c.short,
+                details: c.details,
+                categories: c.categories,
+                players: players_mask,
+                visibility: c.visibility.unwrap_or_else(|| "public".to_owned()),
+                download: c.download,
+                icon: c.icon,
+                links: c.links.unwrap_or_else(HashMap::new),
+            },
         },
     };
 
-    let mut session = supabase::load(vfs)?;
-    if session.expired() {
-        session = supabase::refresh(&session)?;
-        supabase::dump(vfs, &session)?;
-    }
-
+    let session = supabase::load_fresh(vfs)?;
     let url = format!("{API_URL}/author/app");
-    let resp = ureq::put(url)
+    let resp = api::with_headers(ureq::put(url), &session.access_token)
         .config()
         .http_status_as_error(false)
         .build()
-        .header("Accept", "application/vnd.api+json")
-        .header("Content-Type", "application/vnd.api+json")
-        .header("X-Api-Version", "2026-12-26")
-        .header("Authorization", format!("Bearer {}", session.access_token))
         .send_json(req)
         .context("send request")?;
     if !resp.status().is_success() {

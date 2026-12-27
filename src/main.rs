@@ -15,6 +15,7 @@
 )]
 #![expect(clippy::option_if_let_else)]
 
+mod api;
 mod args;
 mod audio;
 mod cli;

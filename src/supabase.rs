@@ -35,6 +35,16 @@ struct RefreshReq<'a> {
     refresh_token: &'a str,
 }
 
+/// Load auth session and refresh it if necessary.
+pub fn load_fresh(vfs: &Path) -> Result<Session> {
+    let mut session = load(vfs).context("load auth session")?;
+    if session.expired() {
+        session = refresh(&session).context("refresh expired session")?;
+        dump(vfs, &session).context("store refreshed auth session")?;
+    }
+    Ok(session)
+}
+
 /// Save session in vfs.
 pub fn dump(vfs: &Path, session: &Session) -> Result<()> {
     let path = vfs.join(".supabase-session");
